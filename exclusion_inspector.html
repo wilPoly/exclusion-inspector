@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Weglot Excluded Path Matcher</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #111827;
+      background: #f3f4f6;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 2rem 1rem;
+    }
+    .app {
+      background: #ffffff;
+      max-width: 900px;
+      width: 100%;
+      border-radius: 1rem;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      padding: 1.75rem 1.5rem 2rem;
+    }
+    @media (min-width: 640px) {
+      .app {
+        padding: 2rem 2.25rem 2.5rem;
+      }
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0 0 0.25rem;
+    }
+    .subtitle {
+      margin: 0 0 1.5rem;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+    .field-group {
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    input[type="file"],
+    input[type="text"],
+    select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid #d1d5db;
+      font-size: 0.9rem;
+      outline: none;
+      background: #f9fafb;
+    }
+    input[type="text"]:focus,
+    select:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.2);
+      background: #ffffff;
+    }
+    .inline {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .inline > * {
+      flex: 1;
+      min-width: 0;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #2563eb;
+      color: #ffffff;
+      transition: background 0.15s ease, transform 0.05s ease,
+        box-shadow 0.15s ease;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    button:active {
+      transform: translateY(1px);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .status {
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+    .status strong {
+      color: #111827;
+    }
+    .status.error {
+      color: #b91c1c;
+    }
+    .results {
+      margin-top: 1.75rem;
+    }
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    .results-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+    }
+    th,
+    td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0.4rem 0.45rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    tbody tr:nth-child(even) {
+      background: #f9fafb;
+    }
+    .table-wrapper {
+      max-height: 300px;
+      overflow: auto;
+      border-radius: 0.75rem;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+    }
+    .no-matches {
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      color: #6b7280;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+      background: #f3f4f6;
+      padding: 0.1rem 0.3rem;
+      border-radius: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Weglot Excluded Path Matcher</h1>
+    <p class="subtitle">
+      Upload your Weglot exclusion CSV, enter a URL, and see which rules match
+      using the same logic as your Python script (<code>value in url</code>).
+    </p>
+
+    <div class="field-group">
+      <label for="csvInput">Exclusion rules CSV</label>
+      <input type="file" id="csvInput" accept=".csv" />
+      <small style="display:block;margin-top:0.25rem;font-size:0.8rem;color:#6b7280;">
+        Expected format: semicolon-separated with a <code>value</code> column
+        (e.g. Weglot export).
+      </small>
+    </div>
+
+    <div class="field-group">
+      <label for="urlInput">URL to test</label>
+      <input
+        type="text"
+        id="urlInput"
+        placeholder="/digital-issues/.../business-basics-making-the-case-for-late-night-happy-hours/"
+      />
+    </div>
+
+    <div class="field-group inline">
+      <div>
+        <label for="delimiter">CSV delimiter</label>
+        <select id="delimiter">
+          <option value=";">Semicolon (;)</option>
+          <option value=",">Comma (,)</option>
+        </select>
+      </div>
+      <div style="flex:0 0 auto;margin-top:1.45rem;">
+        <button id="runButton">
+          🔍 Find matching rules
+        </button>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="results" id="results" style="display:none;">
+      <div class="results-header">
+        <h2>Matching rules</h2>
+        <span class="badge" id="matchCountBadge">0 matches</span>
+      </div>
+      <div id="noMatches" class="no-matches" style="display:none;">
+        No matching rules found for this URL.
+      </div>
+      <div class="table-wrapper" id="tableWrapper" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>id</th>
+              <th>type</th>
+              <th>value</th>
+              <th>languages</th>
+              <th>exclusion_behavior</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PapaParse for robust CSV parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script>
+    const csvInput = document.getElementById("csvInput");
+    const urlInput = document.getElementById("urlInput");
+    const delimiterSelect = document.getElementById("delimiter");
+    const runButton = document.getElementById("runButton");
+    const statusEl = document.getElementById("status");
+    const resultsEl = document.getElementById("results");
+    const resultsBody = document.getElementById("resultsBody");
+    const noMatchesEl = document.getElementById("noMatches");
+    const tableWrapperEl = document.getElementById("tableWrapper");
+    const matchCountBadge = document.getElementById("matchCountBadge");
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function clearResults() {
+      resultsBody.innerHTML = "";
+      noMatchesEl.style.display = "none";
+      tableWrapperEl.style.display = "none";
+      matchCountBadge.textContent = "0 matches";
+      resultsEl.style.display = "none";
+    }
+
+    runButton.addEventListener("click", () => {
+      clearResults();
+
+      const file = csvInput.files[0];
+      const url = (urlInput.value || "").trim();
+      const delimiter = delimiterSelect.value;
+
+      if (!file) {
+        setStatus("Please select a CSV file first.", true);
+        return;
+      }
+      if (!url) {
+        setStatus("Please enter a URL to test.", true);
+        return;
+      }
+
+      setStatus("Parsing CSV and checking rules...");
+      runButton.disabled = true;
+
+      Papa.parse(file, {
+        header: true,
+        delimiter: delimiter,
+        skipEmptyLines: true,
+        complete: (results) => {
+          runButton.disabled = false;
+
+          if (results.errors && results.errors.length > 0) {
+            console.error("Parsing errors:", results.errors);
+            setStatus(
+              "CSV parsed with some errors. Check the console for details.",
+              true
+            );
+          } else {
+            setStatus(
+              `Parsed ${results.data.length} rows. Searching for matches...`
+            );
+          }
+
+          const rows = results.data || [];
+          const matches = rows.filter((row) => {
+            const value = row.value;
+            return typeof value === "string" && value.trim() && url.includes(value);
+          });
+
+          resultsEl.style.display = "block";
+          matchCountBadge.textContent =
+            matches.length === 1
+              ? "1 match"
+              : `${matches.length} matches`;
+
+          if (matches.length === 0) {
+            noMatchesEl.style.display = "block";
+            tableWrapperEl.style.display = "none";
+            setStatus(
+              "Done. No rules had a value contained in the URL.",
+              false
+            );
+            return;
+          }
+
+          // Render table rows
+          resultsBody.innerHTML = "";
+          matches.forEach((row) => {
+            const tr = document.createElement("tr");
+
+            const idCell = document.createElement("td");
+            idCell.textContent = row.id || "";
+            tr.appendChild(idCell);
+
+            const typeCell = document.createElement("td");
+            typeCell.textContent = row.type || "";
+            tr.appendChild(typeCell);
+
+            const valueCell = document.createElement("td");
+            valueCell.textContent = row.value || "";
+            tr.appendChild(valueCell);
+
+            const langCell = document.createElement("td");
+            langCell.textContent = row.languages || row.language || "";
+            tr.appendChild(langCell);
+
+            const behaviorCell = document.createElement("td");
+            behaviorCell.textContent = row.exclusion_behavior || "";
+            tr.appendChild(behaviorCell);
+
+            resultsBody.appendChild(tr);
+          });
+
+          noMatchesEl.style.display = "none";
+          tableWrapperEl.style.display = "block";
+          setStatus(
+            `Done. Found ${matches.length} matching rule${
+              matches.length !== 1 ? "s" : ""
+            }.`
+          );
+        },
+        error: (error) => {
+          console.error("PapaParse error:", error);
+          runButton.disabled = false;
+          setStatus("Failed to parse CSV: " + error.message, true);
+        },
+      });
+    });
+  </script>
+</body>
+</html>
