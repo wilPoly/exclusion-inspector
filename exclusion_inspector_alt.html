@@ -186,6 +186,7 @@
       border-radius: 0.25rem;
     }
   </style>
+  <script defer src="./script.js"></script>
 </head>
 <body>
   <div class="app">
@@ -194,6 +195,37 @@
       Upload your Weglot exclusion CSV, enter a URL/slug, and see which rules match
       according to Weglot rule types.
     </p>
+
+    <div class="field-group">
+  <label for="rulesSource">Rules source</label>
+  <select id="rulesSource">
+    <option value="csv">CSV upload</option>
+    <option value="json">Page source / JSON</option>
+  </select>
+</div>
+
+<div class="field-group" id="csvBlock">
+  <label for="csvInput">Exclusion rules CSV</label>
+  <input type="file" id="csvInput" accept=".csv" />
+  <small style="display:block;margin-top:0.25rem;font-size:0.8rem;color:#6b7280;">
+    Expected format: delimited file with a <code>value</code> and <code>type</code> column.
+  </small>
+</div>
+
+<div class="field-group" id="jsonBlock" style="display:none;">
+  <label for="jsonInput">Paste page source or JSON containing <code>excluded_paths</code></label>
+  <textarea id="jsonInput" rows="8"
+    placeholder="Paste the page HTML source (including the <script type='application/json'>...</script>) or paste the JSON directly."
+    style="width:100%;box-sizing:border-box;padding:0.55rem 0.75rem;border-radius:0.5rem;border:1px solid #d1d5db;background:#f9fafb;font-size:0.9rem;resize:vertical;"></textarea>
+
+  <div style="margin-top:0.5rem;">
+    <label style="display:flex;gap:0.5rem;align-items:center;font-weight:500;">
+      <input type="checkbox" id="jsonIsHtml" checked />
+      Input is full HTML source (try to extract JSON from a &lt;script type="application/json"&gt; tag)
+    </label>
+  </div>
+</div>
+
 
     <div class="field-group">
       <label for="csvInput">Exclusion rules CSV</label>
@@ -254,211 +286,5 @@
       </div>
     </div>
   </div>
-
-  <script>
-    const csvInput = document.getElementById("csvInput");
-    const urlInput = document.getElementById("urlInput");
-    const delimiterSelect = document.getElementById("delimiter");
-    const runButton = document.getElementById("runButton");
-    const statusEl = document.getElementById("status");
-    const resultsEl = document.getElementById("results");
-    const resultsBody = document.getElementById("resultsBody");
-    const noMatchesEl = document.getElementById("noMatches");
-    const tableWrapperEl = document.getElementById("tableWrapper");
-    const matchCountBadge = document.getElementById("matchCountBadge");
-
-    function setStatus(message, isError = false) {
-      statusEl.textContent = message;
-      statusEl.className = "status" + (isError ? " error" : "");
-    }
-
-    function clearResults() {
-      resultsBody.innerHTML = "";
-      noMatchesEl.style.display = "none";
-      tableWrapperEl.style.display = "none";
-      matchCountBadge.textContent = "0 matches";
-      resultsEl.style.display = "none";
-    }
-
-    // Very simple CSV parser (no dependencies, no advanced quoting support)
-    function parseCsv(text, delimiter) {
-      const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
-      if (lines.length === 0) {
-        return { headers: [], rows: [] };
-      }
-
-      const headers = lines[0].split(delimiter).map(h => h.trim());
-      const rows = lines.slice(1).map(line => {
-        const cols = line.split(delimiter);
-        const obj = {};
-        headers.forEach((h, i) => {
-          obj[h] = (cols[i] || "").trim();
-        });
-        return obj;
-      });
-
-      return { headers, rows };
-    }
-
-    // Extract slug from input (URL or slug)
-    function getSlugFromInput(raw) {
-      const trimmed = (raw || "").trim();
-      if (!trimmed) return "";
-
-      // If it's a full URL, extract pathname
-      if (/^https?:\/\//i.test(trimmed)) {
-        try {
-          const u = new URL(trimmed);
-          return u.pathname || "/";
-        } catch (e) {
-          return trimmed; // fallback: use as-is
-        }
-      }
-      // Assume it's already a path
-      return trimmed;
-    }
-
-    // Apply Weglot-style rule to slug
-    function ruleMatchesSlug(row, slug) {
-      const type = (row.type || "").trim().toLowerCase();
-      const value = (row.value || "").trim();
-
-      if (!value || !slug) return false;
-
-      switch (type) {
-        case "starts with":
-          return slug.startsWith(value);
-
-        case "does not start with":
-          return !slug.startsWith(value);
-
-        case "ends with":
-          return slug.endsWith(value);
-
-        case "does not end with":
-          return !slug.endsWith(value);
-
-        case "is exactly":
-          return slug === value;
-
-        case "is not exactly":
-          return slug !== value;
-
-        case "contains":
-          return slug.includes(value);
-
-        case "does not contain":
-          return !slug.includes(value);
-
-        case "matches regex":
-          try {
-            const re = new RegExp(value);
-            return re.test(slug);
-          } catch (e) {
-            console.warn("Invalid regex in rule:", value, e);
-            return false;
-          }
-
-        default:
-          // Fallback: behave like "Contains" if type is unknown
-          return slug.includes(value);
-      }
-    }
-
-    runButton.addEventListener("click", () => {
-      clearResults();
-
-      const file = csvInput.files[0];
-      const url = (urlInput.value || "").trim();
-      const delimiter = delimiterSelect.value;
-
-      if (!file) {
-        setStatus("Please select a CSV file first.", true);
-        return;
-      }
-      if (!url) {
-        setStatus("Please enter a URL or slug to test.", true);
-        return;
-      }
-
-      setStatus("Reading CSV file...");
-      runButton.disabled = true;
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        runButton.disabled = false;
-        const text = e.target.result || "";
-        if (!text) {
-          setStatus("The CSV file appears to be empty.", true);
-          return;
-        }
-
-        const parsed = parseCsv(text, delimiter);
-        const rows = parsed.rows || [];
-        const slug = getSlugFromInput(url);
-
-        if (!rows.length) {
-          setStatus("No data rows found in the CSV.", true);
-          return;
-        }
-
-        setStatus(`Parsed ${rows.length} rows. Searching for matches...`);
-
-        const matches = rows.filter(row => ruleMatchesSlug(row, slug));
-
-        resultsEl.style.display = "block";
-        matchCountBadge.textContent =
-          matches.length === 1 ? "1 match" : `${matches.length} matches`;
-
-        if (matches.length === 0) {
-          noMatchesEl.style.display = "block";
-          tableWrapperEl.style.display = "none";
-          setStatus("Done. No rules match this slug.", false);
-          return;
-        }
-
-        // Render table rows
-        resultsBody.innerHTML = "";
-        matches.forEach(row => {
-          const tr = document.createElement("tr");
-
-          const idCell = document.createElement("td");
-          idCell.textContent = row.id || "";
-          tr.appendChild(idCell);
-
-          const typeCell = document.createElement("td");
-          typeCell.textContent = row.type || "";
-          tr.appendChild(typeCell);
-
-          const valueCell = document.createElement("td");
-          valueCell.textContent = row.value || "";
-          tr.appendChild(valueCell);
-
-          const langCell = document.createElement("td");
-          langCell.textContent = row.languages || row.language || "";
-          tr.appendChild(langCell);
-
-          const behaviorCell = document.createElement("td");
-          behaviorCell.textContent = row.exclusion_behavior || "";
-          tr.appendChild(behaviorCell);
-
-          resultsBody.appendChild(tr);
-        });
-
-        noMatchesEl.style.display = "none";
-        tableWrapperEl.style.display = "block";
-        setStatus(
-          `Done. Found ${matches.length} matching rule${matches.length !== 1 ? "s" : ""}.`
-        );
-      };
-
-      reader.onerror = function () {
-        runButton.disabled = false;
-        setStatus("Failed to read the CSV file.", true);
-      };
-
-      reader.readAsText(file);
-    });
-  </script>
 </body>
 </html>
